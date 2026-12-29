@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Spend AI — Student Expense Manager</title>
+  <style>
+    :root {
+      --primary: #005C55;
+      --on-primary: #FFFFFF;
+      --primary-container: #0F766E;
+      --primary-soft: #C5E6E1;
+      --on-primary-soft: #003733;
+      --bg: #F7FAF8;
+      --surface: #FFFFFF;
+      --surface-low: #F1F4F3;
+      --surface-mid: #EBEFED;
+      --ink: #181C1C;
+      --muted: #3E4947;
+      --outline: #6E7977;
+      --outline-var: #BDC9C6;
+      --income: #15803D;
+      --income-bg: #DCFCE7;
+      --income-ink: #14532D;
+      --expense: #B91C1C;
+      --expense-bg: #FEE2E2;
+      --expense-ink: #7F1D1D;
+      --warning: #B45309;
+      --warning-bg: #FEF3C7;
+      --warning-ink: #78350F;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      --nav-h: 72px;
+    }
+
+    [data-theme="dark"] {
+      --primary: #80D5CB;
+      --on-primary: #003733;
+      --primary-container: #0F766E;
+      --primary-soft: #304E4B;
+      --on-primary-soft: #A3FAEF;
+      --bg: #101414;
+      --surface: #1C2020;
+      --surface-low: #181C1C;
+      --surface-mid: #262B2A;
+      --ink: #E0E3E1;
+      --muted: #BDC9C6;
+      --outline: #889391;
+      --outline-var: #3E4947;
+      --income: #4ADE80;
+      --income-bg: #14532D;
+      --income-ink: #DCFCE7;
+      --expense: #FCA5A5;
+      --expense-bg: #7F1D1D;
+      --expense-ink: #FEE2E2;
+      --warning: #FCD34D;
+      --warning-bg: #78350F;
+      --warning-ink: #FEF3C7;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #E5E9E7;
+      color: var(--ink);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    [data-theme="dark"] body,
+    body.dark-backdrop { background: #070A09; }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100vh;
+      background: var(--bg);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(0,0,0,0.14);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--outline-var);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 60px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .topbar-title { font-size: 18px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .icon-btn {
+      min-width: 44px; height: 44px; border-radius: 999px; border: 0;
+      background: transparent; color: var(--ink); font-size: 18px;
+      cursor: pointer; position: relative; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { background: var(--surface-mid); }
+    .badge-dot {
+      position: absolute; top: 6px; right: 6px; min-width: 18px; height: 18px;
+      border-radius: 999px; background: var(--expense); color: #fff;
+      font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px; background: var(--income-bg); color: var(--income-ink);
+    }
+
+    main {
+      flex: 1;
+      padding: 16px 16px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline-var);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-soft {
+      background: var(--surface-low);
+      border: 1px solid var(--outline-var);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .hero-card {
+      background: var(--primary-container);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: 20px;
+      padding: 20px;
+    }
+    .hero-label { font-size: 13px; opacity: 0.9; font-weight: 500; }
+    .hero-amount { font-size: 32px; font-weight: 700; margin: 6px 0 14px; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+    .hero-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hero-mini {
+      background: rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .hero-mini .k { font-size: 12px; opacity: 0.9; }
+    .hero-mini .v { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between; margin: 4px 0 -4px;
+    }
+    .section-head h3 { font-size: 15px; font-weight: 700; margin: 0; }
+    .link-btn {
+      background: transparent; border: 0; color: var(--primary); font-size: 13px; font-weight: 600;
+      cursor: pointer; padding: 6px 8px; border-radius: 8px;
+    }
+    .link-btn:hover { background: var(--primary-soft); color: var(--on-primary-soft); }
+
+    .progress-track {
+      height: 10px; border-radius: 999px; background: var(--surface-mid); overflow: hidden; margin: 10px 0 8px;
+    }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; background: var(--primary); }
+    .progress-fill.warning { background: var(--warning); }
+    .progress-fill.exceeded { background: var(--expense); }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; border: 1px solid var(--outline-var);
+      background: var(--surface); color: var(--ink); cursor: pointer;
+    }
+    .chip.active { background: var(--primary-soft); color: var(--on-primary-soft); border-color: var(--primary); }
+    .chip.ok { background: var(--income-bg); color: var(--income-ink); border-color: transparent; }
+    .chip.warning { background: var(--warning-bg); color: var(--warning-ink); border-color: transparent; }
+    .chip.exceeded, .chip.danger { background: var(--expense-bg); color: var(--expense-ink); border-color: transparent; }
+    .chip.info { background: var(--primary-soft); color: var(--on-primary-soft); border-color: transparent; }
+
+    .btn {
+      min-height: 46px; border-radius: 999px; border: 0; padding: 0 18px;
+      font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-secondary { background: var(--primary-soft); color: var(--on-primary-soft); }
+    .btn-outline { background: transparent; color: var(--ink); border: 1px solid var(--outline-var); }
+    .btn-danger { background: var(--expense-bg); color: var(--expense-ink); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .txn-list { display: flex; flex-direction: column; gap: 8px; }
+    .txn-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px;
+      border-radius: 14px; background: var(--surface); border: 1px solid var(--outline-var);
+      cursor: pointer; width: 100%; text-align: left; color: var(--ink);
+    }
+    .txn-item:hover { background: var(--surface-low); }
+    .txn-icon {
+      width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: 19px; flex-shrink: 0; background: var(--surface-mid);
+    }
+    .txn-body { flex: 1; min-width: 0; }
+    .txn-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txn-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txn-amt { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .txn-amt.income { color: var(--income); }
+    .txn-amt.expense { color: var(--expense); }
+
+    .date-group-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 8px 2px 2px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .input, select, textarea {
+      width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--outline-var);
+      background: var(--surface); color: var(--ink); padding: 10px 12px; font-size: 14px; font-family: inherit;
+    }
+    .input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+    .error-text { font-size: 12px; color: var(--expense); font-weight: 600; }
+
+    .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; background: var(--surface-mid); padding: 4px; border-radius: 999px; margin-bottom: 14px; }
+    .seg.three { grid-template-columns: repeat(3, 1fr); }
+    .seg button {
+      min-height: 38px; border: 0; border-radius: 999px; background: transparent;
+      color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+    .empty-state {
+      text-align: center; padding: 26px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .empty-state .big { font-size: 32px; }
+    .empty-state p { margin: 0; font-size: 13px; line-height: 1.45; }
+
+    .fab {
+      position: fixed;
+      bottom: 84px;
+      right: calc(50% - 220px + 16px);
+      z-index: 25;
+      min-height: 52px;
+      padding: 0 20px;
+      border-radius: 16px;
+      border: 0;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0, 92, 85, 0.35);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    @media (max-width: 440px) { .fab { right: 16px; } }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      max-width: 440px;
+      height: var(--nav-h);
+      background: var(--surface);
+      border-top: 1px solid var(--outline-var);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 20;
+    }
+    .nav-item {
+      border: 0; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-pill { padding: 4px 16px; border-radius: 999px; font-size: 18px; }
+    .nav-item.active { color: var(--ink); }
+    .nav-item.active .nav-pill { background: var(--primary-soft); color: var(--on-primary-soft); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50;
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal-sheet {
+      width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface); color: var(--ink);
+      border-radius: 24px 24px 0 0; padding: 20px 18px 28px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h2 { margin: 0; font-size: 18px; }
+
+    .toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 80; background: #181C1C; color: #FFFFFF; padding: 10px 16px;
+      border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+      max-width: 90vw; text-align: center;
+    }
+    .toast.error { background: #991B1B; }
+
+    .chart-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .legend { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box { background: var(--surface-low); border-radius: 12px; padding: 10px; text-align: center; }
+    .stat-box .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat-box .v { font-size: 14px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .stat-box .v.income { color: var(--income); }
+    .stat-box .v.expense { color: var(--expense); }
+
+    .cat-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--outline-var); }
+    .cat-row:last-child { border-bottom: 0; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" id="backBtn" style="display:none;" aria-label="Back" onclick="navigate(state.prevTab || 'home')">←</button>
+        <div>
+          <h1 class="topbar-title" id="pageTitle">Smart Spend AI</h1>
+          <div class="topbar-sub"><span class="status-pill">● SQLite Connected</span></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <button class="icon-btn" title="Budgets" onclick="navigate('budget')">🎯</button>
+        <button class="icon-btn" title="Alerts" onclick="navigate('alerts')">
+          🔔
+          <span class="badge-dot" id="alertBadge" style="display:none;">0</span>
+        </button>
+        <button class="icon-btn" title="Settings" onclick="navigate('settings')">⚙️</button>
+      </div>
+    </header>
+
+    <main id="mainContent">
+      <div class="empty-state"><p>Loading Smart Spend AI…</p></div>
+    </main>
+
+    <button class="fab" onclick="openTxnModal()">＋ Add</button>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home" onclick="navigate('home')">
+        <span class="nav-pill">🏠</span><span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="history" onclick="navigate('history')">
+        <span class="nav-pill">🧾</span><span>History</span>
+      </button>
+      <button class="nav-item" data-tab="analytics" onclick="navigate('analytics')">
+        <span class="nav-pill">📊</span><span>Analytics</span>
+      </button>
+      <button class="nav-item" data-tab="advisor" onclick="navigate('advisor')">
+        <span class="nav-pill">💡</span><span>Advisor</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+
+  <script>
+    const state = {
+      tab: 'home',
+      prevTab: 'home',
+      month: new Date().toISOString().slice(0, 7),
+      analyticsMode: 'monthly',
+      analyticsDate: new Date().toISOString().slice(0, 10),
+      historyFilters: { q: '', type: '', category_id: '', from: '', to: '' },
+      categories: [],
+      settings: { theme_mode: 'light', notifications_enabled: true },
+    };
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function fmtINR(paise) {
+      const p = Number(paise || 0);
+      const sign = p < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(p));
+      const rupees = Math.floor(abs / 100);
+      const rem = abs % 100;
+      let s = String(rupees);
+      if (s.length > 3) {
+        const last3 = s.slice(-3);
+        let rest = s.slice(0, -3);
+        const parts = [];
+        while (rest.length > 2) { parts.unshift(rest.slice(-2)); rest = rest.slice(0, -2); }
+        if (rest) parts.unshift(rest);
+        s = parts.join(',') + ',' + last3;
+      }
+      return rem === 0 ? `${sign}₹${s}` : `${sign}₹${s}.${String(rem).padStart(2, '0')}`;
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function toast(msg, isError = false) {
+      const el = document.createElement('div');
+      el.className = 'toast' + (isError ? ' error' : '');
+      el.textContent = msg;
+      document.getElementById('toastRoot').appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function applyTheme(mode) {
+      let eff = mode;
+      if (mode === 'system') {
+        eff = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', eff);
+      document.body.classList.toggle('dark-backdrop', eff === 'dark');
+    }
+
+    async function loadMeta() {
+      const [cats, settings] = await Promise.all([
+        api('/api/categories'),
+        api('/api/settings'),
+      ]);
+      state.categories = cats.categories || [];
+      state.settings = settings;
+      applyTheme(settings.theme_mode);
+    }
+
+    function navigate(tab) {
+      if (['home','history','analytics','advisor'].includes(state.tab)) state.prevTab = state.tab;
+      state.tab = tab;
+      render();
+    }
+
+    function updateChrome(title, isSubpage) {
+      document.getElementById('pageTitle').textContent = title;
+      document.getElementById('backBtn').style.display = isSubpage ? 'inline-flex' : 'none';
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.tab);
+      });
+    }
+
+    function setAlertBadge(n) {
+      const b = document.getElementById('alertBadge');
+      if (n > 0) { b.style.display = 'flex'; b.textContent = n > 9 ? '9+' : String(n); }
+      else { b.style.display = 'none'; }
+    }
+
+    async function render() {
+      const main = document.getElementById('mainContent');
+      try {
+        if (state.tab === 'home') { updateChrome('Smart Spend AI', false); await renderHome(main); }
+        else if (state.tab === 'history') { updateChrome('History', false); await renderHistory(main); }
+        else if (state.tab === 'analytics') { updateChrome('Analytics', false); await renderAnalytics(main); }
+        else if (state.tab === 'advisor') { updateChrome('Smart Advisor', false); await renderAdvisor(main); }
+        else if (state.tab === 'budget') { updateChrome('Budgets', true); await renderBudget(main); }
+        else if (state.tab === 'alerts') { updateChrome('Budget Alerts', true); await renderAlerts(main); }
+        else if (state.tab === 'settings') { updateChrome('Settings', true); await renderSettings(main); }
+      } catch (e) {
+        main.innerHTML = `<div class="card"><div class="empty-state"><div class="big">⚠️</div><p>${esc(e.message)}</p><button class="btn btn-primary" onclick="render()">Retry</button></div></div>`;
+      }
+    }
+
+    function txnRowHTML(t) {
+      const isInc = t.type === 'income';
+      return `
+        <button class="txn-item" type="button" onclick='openTxnModal(${JSON.stringify(t).replace(/'/g, "&#39;")})'>
+          <div class="txn-icon">${esc(t.category_icon || '💳')}</div>
+          <div class="txn-body">
+            <div class="txn-title">${esc(t.category_name)}</div>
+            <div class="txn-sub">${esc(t.note || (isInc ? 'Income' : 'Expense'))} · ${esc(t.date)}</div>
+          </div>
+          <div class="txn-amt ${isInc ? 'income' : 'expense'}">${isInc ? '+' : '-'}${fmtINR(t.amount_paise)}</div>
+        </button>`;
+    }
+
+    async function renderHome(main) {
+      const d = await api(`/api/dashboard?month=${encodeURIComponent(state.month)}`);
+      setAlertBadge(d.unread_alerts);
+
+      const budgetCard = d.budget ? `
+        <div class="card">
+          <div class="row-between">
+            <strong>Monthly budget (${esc(d.month)})</strong>
+            <span class="chip ${d.budget.status}">${d.budget.percent_used}% used</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill ${d.budget.status}" style="width:${Math.min(100, d.budget.percent_used)}%"></div>
+          </div>
+          <div class="row-between muted num">
+            <span>Spent: ${fmtINR(d.budget.spent_paise)} of ${fmtINR(d.budget.limit_paise)}</span>
+            <span>${d.budget.remaining_paise < 0 ? 'Over ' + fmtINR(-d.budget.remaining_paise) : 'Left ' + fmtINR(d.budget.remaining_paise)}</span>
+          </div>
+          <div style="margin-top:10px;" class="row-between">
+            <span class="muted">${d.days_left} day(s) left in month</span>
+            <button class="link-btn" onclick="navigate('budget')">Manage budget →</button>
+          </div>
+        </div>` : `
+        <div class="card-soft">
+          <div class="row-between">
+            <div>
+              <strong>No monthly budget set</strong>
+              <div class="muted">Set a limit to unlock 80% & 100% alerts.</div>
+            </div>
+            <button class="btn btn-secondary" onclick="navigate('budget')">Set budget</button>
+          </div>
+        </div>`;
+
+      const adviceCard = d.top_advice ? `
+        <div class="card" style="cursor:pointer;" onclick="navigate('advisor')">
+          <div class="row-between">
+            <span class="chip ${d.top_advice.severity === 'danger' ? 'danger' : d.top_advice.severity === 'warning' ? 'warning' : d.top_advice.severity === 'good' ? 'ok' : 'info'}">💡 ${esc(d.top_advice.rule_id)} · ${esc(d.top_advice.metric)}</span>
+            <span class="link-btn" style="padding:0;">Advisor →</span>
+          </div>
+          <div style="font-weight:700;margin-top:8px;">${esc(d.top_advice.title)}</div>
+          <div class="muted" style="margin-top:4px;line-height:1.45;">${esc(d.top_advice.message)}</div>
+        </div>` : '';
+
+      const recentHTML = d.recent_transactions.length
+        ? `<div class="txn-list">${d.recent_transactions.map(txnRowHTML).join('')}</div>`
+        : `<div class="card"><div class="empty-state">
+            <div class="big">📒</div>
+            <p>No transactions yet. Tap <strong>+ Add</strong> to record your first income or expense, or load the SRS sample dataset to test everything right away.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="openTxnModal()">Add transaction</button>
+              <button class="btn btn-secondary" onclick="seedSample()">Load sample data</button>
+            </div>
+          </div></div>`;
+
+      main.innerHTML = `
+        <div class="hero-card">
+          <div class="hero-label">Total balance (all records)</div>
+          <div class="hero-amount">${fmtINR(d.balance_paise)}</div>
+          <div class="hero-row">
+            <div class="hero-mini">
+              <div class="k">↓ Monthly income</div>
+              <div class="v">${fmtINR(d.monthly_income_paise)}</div>
+            </div>
+            <div class="hero-mini">
+              <div class="k">↑ Monthly expense</div>
+              <div class="v">${fmtINR(d.monthly_expense_paise)}</div>
+            </div>
+          </div>
+        </div>
+        ${budgetCard}
+        ${adviceCard}
+        <div class="section-head">
+          <h3>Recent transactions</h3>
+          <button class="link-btn" onclick="navigate('history')">See all →</button>
+        </div>
+        ${recentHTML}
+      `;
+    }
+
+    async function renderHistory(main) {
+      const f = state.historyFilters;
+      const params = new URLSearchParams();
+      if (f.q) params.set('q', f.q);
+      if (f.type) params.set('type', f.type);
+      if (f.category_id) params.set('category_id', f.category_id);
+      if (f.from) params.set('from', f.from);
+      if (f.to) params.set('to', f.to);
+
+      const data = await api('/api/transactions?' + params.toString());
+      const txns = data.transactions || [];
+
+      const groups = {};
+      for (const t of txns) {
+        (groups[t.date] = groups[t.date] || []).push(t);
+      }
+      const listHTML = txns.length ? Object.keys(groups).sort().reverse().map(date => `
+        <div class="date-group-title">${esc(date)}</div>
+        <div class="txn-list">${groups[date].map(txnRowHTML).join('')}</div>
+      `).join('') : `<div class="card"><div class="empty-state">
+        <div class="big">🔍</div>
+        <p>No matching transactions found.</p>
+        <button class="btn btn-secondary" onclick="clearHistoryFilters()">Clear filters</button>
+      </div></div>`;
+
+      const catOptions = state.categories
+        .filter(c => !f.type || c.type === f.type)
+        .map(c => `<option value="${c.id}" ${String(f.category_id) === String(c.id) ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)} (${c.type})</option>`).join('');
+
+      main.innerHTML = `
+        <div class="card">
+          <div class="field">
+            <label for="hq">Search note or category</label>
+            <input id="hq" class="input" placeholder="e.g. lunch, rent, food…" value="${esc(f.q)}" />
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button class="chip ${f.type === '' ? 'active' : ''}" onclick="setHistoryType('')">All</button>
+            <button class="chip ${f.type === 'expense' ? 'active' : ''}" onclick="setHistoryType('expense')">Expenses</button>
+            <button class="chip ${f.type === 'income' ? 'active' : ''}" onclick="setHistoryType('income')">Income</button>
+          </div>
+          <div class="field">
+            <label for="hcat">Category</label>
+            <select id="hcat" onchange="state.historyFilters.category_id=this.value; render();">
+              <option value="">All categories</option>${catOptions}
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="hfrom">From date</label>
+              <input id="hfrom" type="date" class="input" value="${esc(f.from)}" onchange="state.historyFilters.from=this.value; render();" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="hto">To date</label>
+              <input id="hto" type="date" class="input" value="${esc(f.to)}" onchange="state.historyFilters.to=this.value; render();" />
+            </div>
+          </div>
+          <div style="margin-top:10px;" class="row-between">
+            <span class="muted">${txns.length} record(s)</span>
+            <button class="link-btn" onclick="clearHistoryFilters()">Clear all filters</button>
+          </div>
+        </div>
+        ${listHTML}
+      `;
+      const qInput = document.getElementById('hq');
+      let timer;
+      qInput.oninput = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { state.historyFilters.q = qInput.value; render(); }, 220);
+      };
+    }
+
+    function setHistoryType(t) { state.historyFilters.type = t; state.historyFilters.category_id = ''; render(); }
+    function clearHistoryFilters() { state.historyFilters = { q: '', type: '', category_id: '', from: '', to: '' }; render(); }
+
+    function shiftAnalyticsPeriod(dir) {
+      const d = new Date(state.analyticsDate + 'T00:00:00');
+      if (state.analyticsMode === 'daily') d.setDate(d.getDate() + dir);
+      else if (state.analyticsMode === 'weekly') d.setDate(d.getDate() + 7 * dir);
+      else d.setMonth(d.getMonth() + dir);
+      state.analyticsDate = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      render();
+    }
+
+    function buildDonutSVG(cats) {
+      const size = 180, stroke = 28, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const segs = cats.map(c => {
+        const dash = (c.percent / 100) * circ;
+        const s = `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${esc(c.color)}" stroke-width="${stroke}" stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${size/2} ${size/2})"></circle>`;
+        offset += dash;
+        return s;
+      }).join('');
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${segs}</svg>`;
+    }
+
+    function buildBarSVG(bars) {
+      const maxVal = Math.max(1, ...bars.map(b => b.amount_paise));
+      const w = 360, h = 130, padB = 24, plotH = h - padB - 10;
+      const bw = Math.max(4, Math.floor((w - 16) / Math.max(1, bars.length)) - 3);
+      const step = (w - 16) / Math.max(1, bars.length);
+      const showEvery = bars.length > 14 ? 5 : 1;
+      const items = bars.map((b, i) => {
+        const bh = Math.round((b.amount_paise / maxVal) * plotH);
+        const x = 8 + i * step;
+        const y = 10 + (plotH - bh);
+        const lbl = (i % showEvery === 0 || i === bars.length - 1) ? `<text x="${x + bw/2}" y="${h - 6}" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">${esc(b.label)}</text>` : '';
+        return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(bh, b.amount_paise > 0 ? 3 : 1)}" rx="3" fill="${b.amount_paise > 0 ? '#0F766E' : '#BDC9C6'}"><title>${esc(b.date)}: ${fmtINR(b.amount_paise)}</title></rect>${lbl}`;
+      }).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;color:var(--ink);">${items}</svg>`;
+    }
+
+    async function renderAnalytics(main) {
+      const a = await api(`/api/analytics?mode=${state.analyticsMode}&date=${state.analyticsDate}`);
+      const donutHTML = a.categories.length ? `
+        <div class="chart-wrap">
+          ${buildDonutSVG(a.categories)}
+          <div class="legend">
+            ${a.categories.map(c => `
+              <div class="legend-row">
+                <div class="legend-left"><span class="dot" style="background:${esc(c.color)}"></span><span>${esc(c.icon)} ${esc(c.name)}</span></div>
+                <div class="num"><strong>${fmtINR(c.total_paise)}</strong> <span class="muted">(${c.percent}%)</span></div>
+              </div>`).join('')}
+          </div>
+        </div>` : `<div class="empty-state"><div class="big">🥧</div><p>No expenses recorded for this period yet.</p></div>`;
+
+      const barHTML = a.expense_paise > 0
+        ? buildBarSVG(a.bars)
+        : `<div class="empty-state"><div class="big">📈</div><p>Add expenses to see spending over time.</p></div>`;
+
+      const dayTxnsHTML = a.mode === 'daily' && a.transactions.length ? `
+        <div class="section-head"><h3>Transactions on ${esc(a.label)}</h3></div>
+        <div class="txn-list">${a.transactions.map(txnRowHTML).join('')}</div>` : '';
+
+      main.innerHTML = `
+        <div class="seg three">
+          <button class="${a.mode==='daily'?'active':''}" onclick="state.analyticsMode='daily';render()">Daily</button>
+          <button class="${a.mode==='weekly'?'active':''}" onclick="state.analyticsMode='weekly';render()">Weekly</button>
+          <button class="${a.mode==='monthly'?'active':''}" onclick="state.analyticsMode='monthly';render()">Monthly</button>
+        </div>
+        <div class="card row-between">
+          <button class="icon-btn" onclick="shiftAnalyticsPeriod(-1)">‹</button>
+          <strong>${esc(a.label)}</strong>
+          <button class="icon-btn" onclick="shiftAnalyticsPeriod(1)">›</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="k">Income</div><div class="v income">${fmtINR(a.income_paise)}</div></div>
+          <div class="stat-box"><div class="k">Expense</div><div class="v expense">${fmtINR(a.expense_paise)}</div></div>
+          <div class="stat-box"><div class="k">Net</div><div class="v">${fmtINR(a.net_paise)}</div></div>
+        </div>
+        <div class="card"><strong style="display:block;margin-bottom:10px;">Spending by category</strong>${donutHTML}</div>
+        <div class="card"><strong style="display:block;margin-bottom:10px;">Spending over time</strong>${barHTML}</div>
+        ${dayTxnsHTML}
+      `;
+    }
+
+    async function renderAdvisor(main) {
+      const a = await api(`/api/advisor?month=${encodeURIComponent(state.month)}`);
+      const cards = a.tips.map(t => {
+        const cls = t.severity === 'danger' ? 'danger' : t.severity === 'warning' ? 'warning' : t.severity === 'good' ? 'ok' : 'info';
+        return `
+          <div class="card">
+            <div class="row-between">
+              <span class="chip ${cls}">${esc(t.rule_id)} · Priority ${t.priority}</span>
+              <strong class="num" style="font-size:12px;">${esc(t.metric)}</strong>
+            </div>
+            <div style="font-weight:700;font-size:15px;margin-top:8px;">${esc(t.title)}</div>
+            <p class="muted" style="margin:6px 0 0;font-size:13px;line-height:1.5;">${esc(t.message)}</p>
+          </div>`;
+      }).join('');
+
+      main.innerHTML = `
+        <div class="card-soft">
+          <strong>Rule-based Smart Advisor (${esc(a.month)})</strong>
+          <div class="muted" style="margin-top:4px;">Evaluates rules SA-01 to SA-07 locally using your SQLite records. (${a.expense_count} expense record(s) this month.)</div>
+        </div>
+        ${cards}
+      `;
+    }
+
+    async function renderBudget(main) {
+      const b = await api(`/api/budgets?month=${encodeURIComponent(state.month)}`);
+      const expCats = state.categories.filter(c => c.type === 'expense');
+
+      const overallBlock = b.overall ? `
+        <div class="card">
+          <div class="row-between">
+            <strong>Overall monthly budget</strong>
+            <span class="chip ${b.overall.status}">${b.overall.percent_used}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill ${b.overall.status}" style="width:${Math.min(100, b.overall.percent_used)}%"></div></div>
+          <div class="row-between muted num">
+            <span>Spent ${fmtINR(b.overall.spent_paise)} / ${fmtINR(b.overall.limit_paise)}</span>
+            <span>${b.overall.remaining_paise < 0 ? 'Over ' + fmtINR(-b.overall.remaining_paise) : 'Left ' + fmtINR(b.overall.remaining_paise)}</span>
+          </div>
+          <div style="margin-top:10px;" class="btn-row">
+            <button class="btn btn-outline" onclick="deleteBudget(${b.overall.id})">Remove</button>
+          </div>
+        </div>` : `<div class="card-soft"><div class="muted">No overall budget set for ${esc(state.month)}.</div></div>`;
+
+      const catBudgetsHTML = b.categories.length ? b.categories.map(cb => `
+        <div class="card">
+          <div class="row-between">
+            <strong>${esc(cb.category_icon)} ${esc(cb.category_name)}</strong>
+            <span class="chip ${cb.status}">${cb.percent_used}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill ${cb.status}" style="width:${Math.min(100, cb.percent_used)}%"></div></div>
+          <div class="row-between muted num">
+            <span>${fmtINR(cb.spent_paise)} / ${fmtINR(cb.limit_paise)}</span>
+            <button class="link-btn" style="color:var(--expense);" onclick="deleteBudget(${cb.id})">Remove</button>
+          </div>
+        </div>`).join('') : '';
+
+      const copyBtn = (!b.overall && b.has_previous_month_budget)
+        ? `<button class="btn btn-secondary" onclick="copyPrevBudget()">Copy ${esc(b.previous_month)} budget</button>` : '';
+
+      main.innerHTML = `
+        <div class="card">
+          <div class="field" style="margin-bottom:8px;">
+            <label for="bmonth">Budget month</label>
+            <input id="bmonth" type="month" class="input" value="${esc(state.month)}" onchange="state.month=this.value;render();" />
+          </div>
+          ${copyBtn}
+        </div>
+        ${overallBlock}
+        <div class="card">
+          <strong style="display:block;margin-bottom:10px;">Set or update budget</strong>
+          <div class="field">
+            <label for="bcat">Budget scope</label>
+            <select id="bcat">
+              <option value="">Overall monthly budget</option>
+              ${expCats.map(c => `<option value="${c.id}">${esc(c.icon)} ${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="blimit">Limit amount (₹)</label>
+            <input id="blimit" class="input" type="number" step="0.01" min="1" placeholder="e.g. 6000" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="saveBudget()">Save budget</button>
+        </div>
+        ${catBudgetsHTML ? `<div class="section-head"><h3>Category budgets</h3></div>${catBudgetsHTML}` : ''}
+      `;
+    }
+
+    async function saveBudget() {
+      try {
+        const limit = document.getElementById('blimit').value;
+        const cat = document.getElementById('bcat').value || null;
+        const res = await api('/api/budgets', { method: 'POST', body: JSON.stringify({ month: state.month, category_id: cat, limit }) });
+        toast('Budget saved');
+        if (res.new_alerts && res.new_alerts.length) toast(res.new_alerts[0].message, true);
+        render();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function deleteBudget(id) {
+      if (!confirm('Remove this budget?')) return;
+      try { await api(`/api/budgets/${id}`, { method: 'DELETE' }); toast('Budget removed'); render(); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    async function copyPrevBudget() {
+      try {
+        const res = await api('/api/budgets/copy-previous', { method: 'POST', body: JSON.stringify({ month: state.month }) });
+        toast(`Copied ${res.copied} budget(s)`);
+        render();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function renderAlerts(main) {
+      const data = await api('/api/alerts');
+      const alerts = data.alerts || [];
+      if (!alerts.length) {
+        main.innerHTML = `<div class="card"><div class="empty-state"><div class="big">🔔</div><p>No budget alerts triggered yet. Alerts appear when spending reaches 80% or 100% of a budget.</p></div></div>`;
+        setAlertBadge(0);
+        return;
+      }
+      setAlertBadge(alerts.filter(a => !a.is_read).length);
+      main.innerHTML = alerts.map(a => `
+        <div class="card">
+          <div class="row-between">
+            <span class="chip ${a.level === 100 ? 'danger' : 'warning'}">${a.level}% alert</span>
+            <span class="muted">${esc(a.month)}</span>
+          </div>
+          <p style="margin:8px 0 6px;font-size:14px;">${esc(a.message)}</p>
+          <div class="row-between">
+            <span class="muted">${esc(a.created_at.replace('T', ' '))}</span>
+            ${a.is_read ? '<span class="muted">Read</span>' : `<button class="link-btn" onclick="markAlertRead(${a.id})">Mark read</button>`}
+          </div>
+        </div>`).join('');
+    }
+
+    async function markAlertRead(id) {
+      await api(`/api/alerts/${id}/read`, { method: 'POST' });
+      render();
+    }
+
+    async function renderSettings(main) {
+      await loadMeta();
+      const s = state.settings;
+      main.innerHTML = `
+        <div class="card">
+          <strong style="display:block;margin-bottom:10px;">Appearance</strong>
+          <div class="seg three" style="margin-bottom:0;">
+            <button class="${s.theme_mode==='light'?'active':''}" onclick="saveSetting({theme_mode:'light'})">Light</button>
+            <button class="${s.theme_mode==='dark'?'active':''}" onclick="saveSetting({theme_mode:'dark'})">Dark</button>
+            <button class="${s.theme_mode==='system'?'active':''}" onclick="saveSetting({theme_mode:'system'})">System</button>
+          </div>
+        </div>
+        <div class="card row-between">
+          <div>
+            <strong>Budget notifications</strong>
+            <div class="muted">Trigger 80% and 100% alerts in SQLite.</div>
+          </div>
+          <input type="checkbox" ${s.notifications_enabled?'checked':''} style="width:22px;height:22px;" onchange="saveSetting({notifications_enabled:this.checked})" />
+        </div>
+        <div class="card">
+          <strong style="display:block;margin-bottom:8px;">Add custom category</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Name</label><input id="cname" class="input" maxlength="30" placeholder="e.g. Gym" /></div>
+            <div class="field"><label>Type</label><select id="ctype"><option value="expense">Expense</option><option value="income">Income</option></select></div>
+          </div>
+          <button class="btn btn-secondary" style="width:100%;" onclick="addCategory()">Add category</button>
+        </div>
+        <div class="card">
+          <strong style="display:block;margin-bottom:6px;">Manage categories (${state.categories.length})</strong>
+          ${state.categories.map(c => `
+            <div class="cat-row">
+              <div>${esc(c.icon)} <strong>${esc(c.name)}</strong> <span class="muted">(${c.type}${c.usage_count > 0 ? ` · ${c.usage_count} used` : ''})</span></div>
+              ${c.usage_count > 0 ? '<span class="muted">In use</span>' : `<button class="link-btn" style="color:var(--expense);" onclick="deleteCategory(${c.id})">Delete</button>`}
+            </div>`).join('')}
+        </div>
+        <div class="card">
+          <strong style="display:block;margin-bottom:8px;">Data management</strong>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="seedSample()">Load SRS sample data</button>
+            <button class="btn btn-danger" onclick="resetAllData()">Reset all data</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveSetting(patch) {
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
+      await loadMeta();
+      toast('Settings updated');
+      render();
+    }
+
+    async function addCategory() {
+      try {
+        const name = document.getElementById('cname').value.trim();
+        const type = document.getElementById('ctype').value;
+        await api('/api/categories', { method: 'POST', body: JSON.stringify({ name, type, icon: type === 'income' ? '💵' : '🏷️', color: '#0F766E' }) });
+        await loadMeta();
+        toast('Category added');
+        render();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function deleteCategory(id) {
+      if (!confirm('Delete this category?')) return;
+      try { await api(`/api/categories/${id}`, { method: 'DELETE' }); await loadMeta(); toast('Category deleted'); render(); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    async function seedSample() {
+      try {
+        await api('/api/seed-sample', { method: 'POST' });
+        toast('Loaded SRS sample data (₹8,000 income, ₹3,659 expense)');
+        render();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function resetAllData() {
+      if (!confirm('Erase ALL transactions, budgets, alerts, and custom categories?')) return;
+      if (!confirm('Final confirmation: This cannot be undone. Erase everything?')) return;
+      try { await api('/api/reset', { method: 'POST' }); await loadMeta(); toast('All data erased'); render(); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    function openTxnModal(existing = null) {
+      const isEdit = Boolean(existing);
+      let txnType = isEdit ? existing.type : 'expense';
+      const amtVal = isEdit ? (existing.amount_paise / 100).toFixed(existing.amount_paise % 100 === 0 ? 0 : 2) : '';
+      const dateVal = isEdit ? existing.date : todayISO();
+      const noteVal = isEdit ? existing.note : '';
+
+      const root = document.getElementById('modalRoot');
+      function draw() {
+        const cats = state.categories.filter(c => c.type === txnType);
+        const selCat = isEdit && existing.type === txnType ? existing.category_id : (cats[0]?.id || '');
+        root.innerHTML = `
+          <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+            <div class="modal-sheet">
+              <div class="modal-head">
+                <h2>${isEdit ? 'Edit transaction' : 'Add transaction'}</h2>
+                <button class="icon-btn" onclick="closeModal()">✕</button>
+              </div>
+              <div class="seg">
+                <button type="button" class="${txnType==='expense'?'active':''}" id="mTypeExp">Expense</button>
+                <button type="button" class="${txnType==='income'?'active':''}" id="mTypeInc">Income</button>
+              </div>
+              <form id="txnForm">
+                <div class="field">
+                  <label for="mAmt">Amount (₹)</label>
+                  <input id="mAmt" class="input" type="number" step="0.01" min="0.01" max="10000000" placeholder="e.g. 120" value="${esc(amtVal)}" required />
+                </div>
+                <div class="field">
+                  <label for="mCat">Category</label>
+                  <select id="mCat" required>
+                    ${cats.map(c => `<option value="${c.id}" ${String(selCat)===String(c.id)?'selected':''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mDate">Date</label>
+                  <input id="mDate" class="input" type="date" max="${todayISO()}" value="${esc(dateVal)}" required />
+                </div>
+                <div class="field">
+                  <label for="mNote">Note (optional, max 100 chars)</label>
+                  <input id="mNote" class="input" maxlength="100" placeholder="e.g. Canteen lunch" value="${esc(noteVal)}" />
+                </div>
+                <div class="error-text" id="mErr" style="margin-bottom:8px;"></div>
+                <div class="btn-row">
+                  <button type="submit" id="mSave" class="btn btn-primary" style="flex:1;">Save transaction</button>
+                  ${isEdit ? `<button type="button" class="btn btn-danger" onclick="deleteTxn(${existing.id})">Delete</button>` : ''}
+                </div>
+              </form>
+            </div>
+          </div>`;
+
+        document.getElementById('mTypeExp').onclick = () => { txnType = 'expense'; draw(); };
+        document.getElementById('mTypeInc').onclick = () => { txnType = 'income'; draw(); };
+        document.getElementById('txnForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const saveBtn = document.getElementById('mSave');
+          const errEl = document.getElementById('mErr');
+          errEl.textContent = '';
+          saveBtn.disabled = true;
+          try {
+            const payload = {
+              type: txnType,
+              amount: document.getElementById('mAmt').value,
+              category_id: Number(document.getElementById('mCat').value),
+              date: document.getElementById('mDate').value,
+              note: document.getElementById('mNote').value,
+            };
+            const res = isEdit
+              ? await api(`/api/transactions/${existing.id}`, { method: 'PUT', body: JSON.stringify(payload) })
+              : await api('/api/transactions', { method: 'POST', body: JSON.stringify(payload) });
+            closeModal();
+            toast(isEdit ? 'Transaction updated' : 'Transaction saved');
+            if (res.new_alerts && res.new_alerts.length) toast(res.new_alerts[0].message, true);
+            render();
+          } catch (e) {
+            errEl.textContent = e.message;
+            saveBtn.disabled = false;
+          }
+        };
+      }
+      draw();
+    }
+
+    async function deleteTxn(id) {
+      if (!confirm('Delete this transaction?')) return;
+      try { await api(`/api/transactions/${id}`, { method: 'DELETE' }); closeModal(); toast('Transaction deleted'); render(); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+
+    (async () => {
+      try { await loadMeta(); await render(); }
+      catch (e) { document.getElementById('mainContent').innerHTML = `<div class="card"><div class="empty-state"><p>Cannot reach backend: ${esc(e.message)}</p></div></div>`; }
+    })();
+  </script>
+</body>
+</html>
