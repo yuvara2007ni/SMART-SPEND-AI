@@ -7,7 +7,7 @@ class AppConstants {
 
   // Database
   static const String dbName = 'smart_spend_ai.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
 
   // Preferences keys
   static const String prefThemeMode = 'theme_mode';

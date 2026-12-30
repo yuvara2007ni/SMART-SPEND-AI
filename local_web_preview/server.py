@@ -187,6 +187,16 @@ def init_db() -> None:
         conn.execute(
             "INSERT OR IGNORE INTO settings (key, value) VALUES ('notifications_enabled', 'true')"
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sender TEXT NOT NULL CHECK (sender IN ('user', 'assistant')),
+                message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         seed_default_categories(conn)
         conn.commit()
 
@@ -582,6 +592,151 @@ def evaluate_advisor(conn: sqlite3.Connection, month_key: str) -> dict[str, Any]
     }
 
 
+def generate_chat_reply(conn: sqlite3.Connection, raw_query: str, month_key: str) -> str:
+    q = raw_query.strip().lower()
+    if not q:
+        return "Type a question about your expenses, budget, balance, or savings and I will check your saved records."
+
+    start, end, days_in_month = month_bounds(month_key)
+    today = dt.date.today()
+    today_iso = today.isoformat()
+    week_start_iso = (today - dt.timedelta(days=6)).isoformat()
+    days_left = max(1, days_in_month - today.day + 1) if month_key == today.strftime("%Y-%m") else 1
+
+    total_inc = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'income'").fetchone()[0])
+    total_exp = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'expense'").fetchone()[0])
+    balance = total_inc - total_exp
+
+    month_inc = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'income' AND date BETWEEN ? AND ?", (start, end)).fetchone()[0])
+    month_exp = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'expense' AND date BETWEEN ? AND ?", (start, end)).fetchone()[0])
+    today_exp = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'expense' AND date = ?", (today_iso,)).fetchone()[0])
+    week_exp = int(conn.execute("SELECT COALESCE(SUM(amount_paise), 0) FROM transactions WHERE type = 'expense' AND date BETWEEN ? AND ?", (week_start_iso, today_iso)).fetchone()[0])
+    expense_count = int(conn.execute("SELECT COUNT(*) FROM transactions WHERE type = 'expense'").fetchone()[0])
+
+    budget_row = conn.execute("SELECT limit_paise FROM budgets WHERE month = ? AND category_id IS NULL", (month_key,)).fetchone()
+    overall_budget = int(budget_row["limit_paise"]) if budget_row else None
+
+    cat_expenses = {
+        r["name"]: int(r["total"])
+        for r in conn.execute(
+            "SELECT c.name, SUM(t.amount_paise) AS total FROM transactions t JOIN categories c ON c.id = t.category_id WHERE t.type = 'expense' AND t.date BETWEEN ? AND ? GROUP BY c.id ORDER BY total DESC",
+            (start, end),
+        ).fetchall()
+    }
+    cat_budgets = {
+        r["name"]: int(r["limit_paise"])
+        for r in conn.execute(
+            "SELECT c.name, b.limit_paise FROM budgets b JOIN categories c ON c.id = b.category_id WHERE b.month = ?",
+            (month_key,),
+        ).fetchall()
+    }
+    savings = month_inc - month_exp
+
+    if any(k in q for k in ("hi", "hello", "hey", "help", "what can you do")) and len(q.split()) <= 5:
+        return (
+            f"Hello! I am your offline Smart Spend AI assistant.\n\n"
+            f"I read your local SQLite records for {month_key}. Try asking:\n"
+            "• \"What is my balance?\"\n"
+            "• \"How much did I spend on Food?\"\n"
+            "• \"What is my remaining budget?\"\n"
+            "• \"How can I save more?\""
+        )
+
+    for cname in set(cat_expenses.keys()) | set(cat_budgets.keys()):
+        if cname.lower() != "other" and cname.lower() in q:
+            spent = cat_expenses.get(cname, 0)
+            share = (spent * 100.0 / month_exp) if month_exp > 0 else 0.0
+            out = f"You spent {format_inr(spent)} on {cname} in {month_key} ({share:.0f}% of monthly expenses)."
+            if cname in cat_budgets:
+                lim = cat_budgets[cname]
+                left = lim - spent
+                out += f"\n• Category budget: {format_inr(lim)} ({format_inr(left)} remaining)" if left >= 0 else f"\n• Category budget: {format_inr(lim)} (exceeded by {format_inr(-left)})"
+            return out
+
+    if month_inc == 0 and month_exp == 0 and expense_count == 0 and overall_budget is None:
+        return "You do not have any transactions or budgets saved yet. Add your first transaction or load sample data to unlock exact answers!"
+
+    if any(k in q for k in ("recent", "latest", "last transaction")):
+        rows = conn.execute(
+            "SELECT t.type, t.amount_paise, t.date, t.note, c.name AS cname FROM transactions t JOIN categories c ON c.id = t.category_id ORDER BY t.date DESC, t.id DESC LIMIT 4"
+        ).fetchall()
+        if not rows:
+            return "No transactions have been recorded yet."
+        lines = [f"• {r['cname']}{(' (' + r['note'] + ')') if r['note'] else ''}: {'+' if r['type']=='income' else '-'}{format_inr(r['amount_paise'])} on {r['date']}" for r in rows]
+        return "Here are your most recent transactions:\n" + "\n".join(lines)
+
+    if any(k in q for k in ("summary", "overview", "report", "status")):
+        top = next(iter(cat_expenses.items()), None)
+        bline = "Budget: Not set"
+        if overall_budget:
+            left = overall_budget - month_exp
+            pct = month_exp * 100.0 / overall_budget
+            bline = f"Budget: {pct:.0f}% used, {format_inr(left)} left ({format_inr(max(0, left // days_left))}/day safe)" if left >= 0 else f"Budget: {pct:.0f}% used (over by {format_inr(-left)})"
+        tline = f"Top category: {top[0]} ({format_inr(top[1])})" if top else "Top category: None yet"
+        return (
+            f"Here is your {month_key} summary:\n"
+            f"• Overall balance: {format_inr(balance)}\n"
+            f"• Income: {format_inr(month_inc)}\n"
+            f"• Expenses: {format_inr(month_exp)}\n"
+            f"• Net savings: {format_inr(savings)}\n"
+            f"• {bline}\n"
+            f"• {tline}"
+        )
+
+    if any(k in q for k in ("budget", "limit", "daily spend", "per day", "overspent")):
+        if not overall_budget:
+            return f"You have not set an overall monthly budget for {month_key} yet. So far you spent {format_inr(month_exp)}."
+        left = overall_budget - month_exp
+        pct = month_exp * 100.0 / overall_budget
+        if left < 0:
+            return f"You have exceeded your {month_key} budget of {format_inr(overall_budget)} by {format_inr(-left)} ({pct:.0f}% used). Stick to essentials for the remaining {days_left} day(s)."
+        safe_daily = left // days_left
+        return f"Your {month_key} budget is {format_inr(overall_budget)}.\n• Spent: {format_inr(month_exp)} ({pct:.0f}%)\n• Remaining: {format_inr(left)}\n• Safe daily spend: {format_inr(safe_daily)}/day ({days_left} day(s) left)"
+
+    if any(k in q for k in ("save", "saving", "tip", "advice", "reduce", "cut")):
+        top = next(iter(cat_expenses.items()), None)
+        msg = []
+        if month_inc > 0:
+            pct = savings * 100.0 / month_inc
+            target = month_inc // 10
+            msg.append(f"Your {month_key} savings are {format_inr(savings)} ({pct:.1f}% of {format_inr(month_inc)} income).")
+            if savings < target:
+                msg.append(f"You need {format_inr(target - savings)} more to reach a 10% savings goal ({format_inr(target)}).")
+            else:
+                msg.append(f"Great job! You are above the 10% savings target ({format_inr(target)}).")
+        else:
+            msg.append(f"No income is recorded for {month_key} yet.")
+        if top:
+            msg.append(f"\nQuick win: {top[0]} is your biggest expense ({format_inr(top[1])}). Cutting it by 10% saves about {format_inr(top[1] // 10)}.")
+        return "\n".join(msg)
+
+    if any(k in q for k in ("highest", "biggest", "most", "top", "category", "categories", "breakdown")):
+        if not cat_expenses:
+            return f"No expenses recorded in {month_key} yet."
+        lines = [f"• {k}: {format_inr(v)} ({(v * 100.0 / month_exp):.0f}%)" for k, v in list(cat_expenses.items())[:4]]
+        return f"Your top spending categories in {month_key}:\n" + "\n".join(lines)
+
+    if "today" in q:
+        return f"Today you have spent {format_inr(today_exp)}."
+    if "week" in q or "7 days" in q:
+        return f"In the last 7 days, your total expenses are {format_inr(week_exp)}."
+    if any(k in q for k in ("income", "allowance", "earned", "received")):
+        return f"Your recorded income for {month_key} is {format_inr(month_inc)}. Overall balance is {format_inr(balance)}."
+    if any(k in q for k in ("balance", "have left", "money left")):
+        return f"Your overall balance (all income minus all expenses) is {format_inr(balance)}."
+    if any(k in q for k in ("spend", "spent", "expense", "expenses")):
+        return f"Your total expenses for {month_key} are {format_inr(month_exp)}.\n• Today: {format_inr(today_exp)}\n• Last 7 days: {format_inr(week_exp)}"
+
+    return (
+        "I did not quite catch that because I work offline using your Smart Spend AI records.\n\n"
+        "Try asking:\n"
+        "• \"How much did I spend this month?\"\n"
+        "• \"What is my remaining budget?\"\n"
+        "• \"How can I save more?\"\n"
+        "• \"Give me a summary\""
+    )
+
+
 def get_budget_summary(conn: sqlite3.Connection, month_key: str) -> dict[str, Any]:
     start, end, _ = month_bounds(month_key)
     rows = conn.execute(
@@ -889,6 +1044,15 @@ class SmartSpendHandler(SimpleHTTPRequestHandler):
                     month = qs.get("month", [current_month_key()])[0]
                     return self._send_json(evaluate_advisor(conn, month))
 
+                if path == "/api/chat":
+                    rows = [
+                        dict(r)
+                        for r in conn.execute(
+                            "SELECT id, sender, message, created_at FROM chat_messages ORDER BY id ASC"
+                        ).fetchall()
+                    ]
+                    return self._send_json({"messages": rows})
+
                 if path == "/api/alerts":
                     rows = [
                         dict(r)
@@ -1024,6 +1188,7 @@ class SmartSpendHandler(SimpleHTTPRequestHandler):
                     return self._send_json({"ok": True})
 
                 if path == "/api/reset":
+                    conn.execute("DELETE FROM chat_messages")
                     conn.execute("DELETE FROM alerts")
                     conn.execute("DELETE FROM budgets")
                     conn.execute("DELETE FROM transactions")
@@ -1031,6 +1196,31 @@ class SmartSpendHandler(SimpleHTTPRequestHandler):
                     seed_default_categories(conn)
                     conn.commit()
                     return self._send_json({"ok": True})
+
+                if path == "/api/chat":
+                    msg_text = str(body.get("message", "")).strip()
+                    month = str(body.get("month", current_month_key())).strip()
+                    if not msg_text:
+                        return self._send_json({"error": "Enter a message"}, 400)
+                    ts_user = now_iso()
+                    cur_u = conn.execute(
+                        "INSERT INTO chat_messages (sender, message, created_at) VALUES ('user', ?, ?)",
+                        (msg_text, ts_user),
+                    )
+                    reply_text = generate_chat_reply(conn, msg_text, month)
+                    ts_bot = now_iso()
+                    cur_b = conn.execute(
+                        "INSERT INTO chat_messages (sender, message, created_at) VALUES ('assistant', ?, ?)",
+                        (reply_text, ts_bot),
+                    )
+                    conn.commit()
+                    return self._send_json(
+                        {
+                            "user_message": {"id": cur_u.lastrowid, "sender": "user", "message": msg_text, "created_at": ts_user},
+                            "assistant_message": {"id": cur_b.lastrowid, "sender": "assistant", "message": reply_text, "created_at": ts_bot},
+                        },
+                        201,
+                    )
 
                 if path == "/api/seed-sample":
                     # Seeds SRS §15.2 sample data for the current month (exact totals: ₹8,000 income, ₹3,659 expense, ₹4,341 balance)
@@ -1153,6 +1343,11 @@ class SmartSpendHandler(SimpleHTTPRequestHandler):
                         conn.execute("DELETE FROM alerts WHERE month = ? AND category_id IS NULL", (old["month"],))
                     else:
                         conn.execute("DELETE FROM alerts WHERE month = ? AND category_id = ?", (old["month"], old["category_id"]))
+                    conn.commit()
+                    return self._send_json({"ok": True})
+
+                if path == "/api/chat":
+                    conn.execute("DELETE FROM chat_messages")
                     conn.commit()
                     return self._send_json({"ok": True})
 

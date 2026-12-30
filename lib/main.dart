@@ -6,6 +6,7 @@ import 'data/database/database_helper.dart';
 import 'features/alerts/notification_service.dart';
 import 'providers/advisor_provider.dart';
 import 'providers/budget_provider.dart';
+import 'providers/chat_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/transaction_provider.dart';
 
@@ -20,12 +21,14 @@ Future<void> main() async {
   final txnProvider = TransactionProvider();
   final budgetProvider = BudgetProvider();
   final advisorProvider = AdvisorProvider();
+  final chatProvider = ChatProvider();
 
   await Future.wait([
     settingsProvider.load(),
     txnProvider.loadAll(),
     budgetProvider.loadMonth(monthKey),
     advisorProvider.evaluateMonth(monthKey),
+    chatProvider.loadMessages(),
   ]);
 
   runApp(
@@ -35,6 +38,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: txnProvider),
         ChangeNotifierProvider.value(value: budgetProvider),
         ChangeNotifierProvider.value(value: advisorProvider),
+        ChangeNotifierProvider.value(value: chatProvider),
       ],
       child: const SmartSpendApp(),
     ),

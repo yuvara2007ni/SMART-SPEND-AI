@@ -119,11 +119,25 @@ class DatabaseHelper {
         WHERE category_id IS NOT NULL
     ''');
 
+    await _createChatMessagesTable(db);
     await _seedDefaultCategories(db);
   }
 
+  Future<void> _createChatMessagesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender TEXT NOT NULL CHECK (sender IN ('user', 'assistant')),
+        message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Future schema migrations go here.
+    if (oldVersion < 2) {
+      await _createChatMessagesTable(db);
+    }
   }
 
   Future<void> _seedDefaultCategories(Database db) async {
@@ -153,6 +167,7 @@ class DatabaseHelper {
   Future<void> resetAllData() async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('chat_messages');
       await txn.delete('alerts');
       await txn.delete('budgets');
       await txn.delete('transactions');
